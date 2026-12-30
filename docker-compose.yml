@@ -1,0 +1,39 @@
+# Levantar la API:           docker compose up --build
+# Con base local de prueba:  docker compose --profile local up --build
+# La conexión a la base se lee de DB_URL en el archivo .env (no se versiona).
+name: api-go-tareas
+
+services:
+  api:
+    build: .
+    image: api-go-tareas:latest
+    environment:
+      DB_URL: "${DB_URL:?Falta DB_URL - copiá .env.example a .env y completalo}"
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db-local:
+        condition: service_healthy
+        required: false # solo existe si se activa el perfil "local"
+    stop_grace_period: 15s # tiempo para el cierre ordenado (SIGTERM)
+    restart: unless-stopped
+
+  # Base Postgres opcional para probar sin Neon. Se activa con --profile local.
+  db-local:
+    image: postgres:16-alpine
+    profiles: ["local"]
+    environment:
+      POSTGRES_DB: tareas
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tareas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
